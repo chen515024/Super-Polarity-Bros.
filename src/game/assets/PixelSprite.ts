@@ -54,4 +54,20 @@ export const MarioSprite = new PixelSprite([
   '.': 'transparent',
 });
 
+// Simple pixel heart icon (10x9)
+export const HeartSprite = new PixelSprite([
+  '..rr..rr..',
+  '.rrrrrrrr.',
+  'rrrrrrrrrr',
+  'rrrrrrrrrr',
+  '.rrrrrrrr.',
+  '..rrrrrr..',
+  '...rrrr...',
+  '....rr....',
+  '.....r....',
+], {
+  r: '#E33',
+  '.': 'transparent',
+});
+
 

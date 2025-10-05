@@ -13,6 +13,8 @@ export class Player implements Body {
   vx: number = 0;
   vy: number = 0;
   onGround: boolean = false;
+  hp: number = 3;
+  invincibleTime: number = 0; // seconds
 
   constructor(x: number, y: number) {
     this.x = x;
@@ -23,7 +25,7 @@ export class Player implements Body {
     const accel = 300;
     const maxSpeed = 120;
     const gravity = 900;
-    const jumpVelocity = -280;
+    const jumpVelocity = -380;
 
     // Horizontal control
     let ax = 0;
@@ -38,6 +40,9 @@ export class Player implements Body {
 
     // Gravity
     this.vy += gravity * time.deltaSeconds;
+
+    // Timers countdown
+    if (this.invincibleTime > 0) this.invincibleTime = Math.max(0, this.invincibleTime - time.deltaSeconds);
 
     // Jump
     if (this.onGround && (input.isDown('Space') || input.isDown('ArrowUp'))) {
@@ -59,11 +64,16 @@ export class Player implements Body {
     this.onGround = res.onGround;
   }
 
-  public render(renderer: Renderer): void {
+  public render(renderer: Renderer, camX: number = 0, camY: number = 0): void {
     // Draw sprite with 1px per pixel; align bottom-left of sprite to body bottom-left
     const spriteScale = 1;
-    const offsetX = Math.floor(this.x);
-    const offsetY = Math.floor(this.y);
+    const offsetX = Math.floor(this.x - camX);
+    const offsetY = Math.floor(this.y - camY);
+    // Blink while invincible
+    if (this.invincibleTime > 0) {
+      const blink = Math.floor(this.invincibleTime * 10) % 2 === 0;
+      if (blink) return;
+    }
     // Clear body rect via renderer not needed; scene clears
     MarioSprite.draw(renderer, offsetX, offsetY);
   }

@@ -14,11 +14,21 @@ export class TileMap {
     this.tiles = tiles;
   }
 
-  public render(renderer: Renderer): void {
-    for (let y = 0; y < this.height; y++) {
-      for (let x = 0; x < this.width; x++) {
-        if (this.get(x, y) === 1) {
-          renderer.drawRect(x * this.tileSize, y * this.tileSize, this.tileSize, this.tileSize, '#4c8');
+  public render(renderer: Renderer, camX: number = 0, camY: number = 0): void {
+    const vw = renderer.getCssWidth();
+    const vh = renderer.getCssHeight();
+    const ts = this.tileSize;
+    const tx0 = Math.max(0, Math.floor(camX / ts));
+    const ty0 = Math.max(0, Math.floor(camY / ts));
+    const tx1 = Math.min(this.width - 1, Math.floor((camX + vw) / ts));
+    const ty1 = Math.min(this.height - 1, Math.floor((camY + vh) / ts));
+
+    for (let ty = ty0; ty <= ty1; ty++) {
+      for (let tx = tx0; tx <= tx1; tx++) {
+        if (this.get(tx, ty) === 1) {
+          const sx = tx * ts - camX;
+          const sy = ty * ts - camY;
+          renderer.drawRect(sx, sy, ts, ts, '#4c8');
         }
       }
     }
@@ -30,51 +40,64 @@ export class TileMap {
   }
 
   public collideAABB(body: AABB): { dx: number; dy: number; onGround: boolean } {
-    let dx = 0;
-    let dy = 0;
+    let bestDx = 0;
+    let bestDy = 0;
+    let bestMag = Infinity;
     let onGround = false;
 
-    // Horizontal resolution
     const ts = this.tileSize;
     const left = Math.floor(body.x / ts);
-    const right = Math.floor((body.x + body.w) / ts);
+    const right = Math.floor((body.x + body.w - 1) / ts);
     const top = Math.floor(body.y / ts);
-    const bottom = Math.floor((body.y + body.h) / ts);
+    const bottom = Math.floor((body.y + body.h - 1) / ts);
 
-    // Resolve X
-    if (this.isSolidRect(body.x + dx, body.y, body.w, body.h)) {
-      if (Math.sign(dx) === -1 || dx === 0) {
-        // moving left; push to right of the tile
-        const tx = Math.floor(body.x / ts);
-        const tileRight = (tx + 1) * ts;
-        dx = tileRight - body.x;
-      } else {
-        const tx = Math.floor((body.x + body.w) / ts);
+    const bodyCenterX = body.x + body.w / 2;
+    const bodyCenterY = body.y + body.h / 2;
+
+    for (let ty = top; ty <= bottom; ty++) {
+      for (let tx = left; tx <= right; tx++) {
+        if (this.get(tx, ty) !== 1) continue;
+
         const tileLeft = tx * ts;
-        dx = tileLeft - (body.x + body.w);
-      }
-    }
-
-    // Apply dx and recompute for Y
-    const xAfter = body.x + dx;
-    const bodyYFirst: AABB = { x: xAfter, y: body.y, w: body.w, h: body.h };
-
-    // Resolve Y
-    if (this.isSolidRect(bodyYFirst.x, bodyYFirst.y + dy, bodyYFirst.w, bodyYFirst.h)) {
-      if (Math.sign(dy) === -1 || dy === 0) {
-        // moving up; push below
-        const ty = Math.floor(bodyYFirst.y / ts);
-        const tileBottom = (ty + 1) * ts;
-        dy = tileBottom - bodyYFirst.y;
-      } else {
-        const ty = Math.floor((bodyYFirst.y + bodyYFirst.h) / ts);
+        const tileRight = tileLeft + ts;
         const tileTop = ty * ts;
-        dy = tileTop - (bodyYFirst.y + bodyYFirst.h);
-        onGround = true;
+        const tileBottom = tileTop + ts;
+
+        // Check intersection
+        const intersects = (
+          body.x < tileRight &&
+          body.x + body.w > tileLeft &&
+          body.y < tileBottom &&
+          body.y + body.h > tileTop
+        );
+        if (!intersects) continue;
+
+        const overlapX = Math.min(body.x + body.w - tileLeft, tileRight - body.x);
+        const overlapY = Math.min(body.y + body.h - tileTop, tileBottom - body.y);
+
+        let dx = 0;
+        let dy = 0;
+        if (overlapX < overlapY) {
+          // Resolve along X
+          const tileCenterX = tileLeft + ts / 2;
+          dx = bodyCenterX < tileCenterX ? -(body.x + body.w - tileLeft) : (tileRight - body.x);
+        } else {
+          // Resolve along Y
+          const tileCenterY = tileTop + ts / 2;
+          dy = bodyCenterY < tileCenterY ? -(body.y + body.h - tileTop) : (tileBottom - body.y);
+        }
+
+        const mag = Math.abs(dx) + Math.abs(dy);
+        if (mag < bestMag) {
+          bestMag = mag;
+          bestDx = dx;
+          bestDy = dy;
+          onGround = dy < 0; // pushed up means we are on ground
+        }
       }
     }
 
-    return { dx, dy, onGround };
+    return { dx: bestDx, dy: bestDy, onGround };
   }
 
   private isSolidRect(x: number, y: number, w: number, h: number): boolean {

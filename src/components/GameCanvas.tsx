@@ -9,15 +9,33 @@ export function GameCanvas() {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const game = new Game(canvas, new LevelScene());
+
+    const setSize = () => {
+      const dpr = window.devicePixelRatio || 1;
+      const width = window.innerWidth;
+      const height = window.innerHeight;
+      canvas.style.width = width + 'px';
+      canvas.style.height = height + 'px';
+      canvas.width = Math.floor(width * dpr);
+      canvas.height = Math.floor(height * dpr);
+      const ctx = canvas.getContext('2d');
+      if (ctx) ctx.setTransform(dpr, 0, 0, dpr, 0, 0); // keep drawing in CSS pixels
+    };
+    setSize();
+    window.addEventListener('resize', setSize);
+
     game.start();
-    return () => game.stop();
+    return () => {
+      window.removeEventListener('resize', setSize);
+      game.stop();
+    };
   }, []);
 
   return (
-    <canvas ref={canvasRef} width={320} height={180} style={{
-      width: '960px', // 3x upscale
-      height: '540px',
-      border: '1px solid #333',
+    <canvas ref={canvasRef} style={{
+      width: '100vw',
+      height: '100vh',
+      display: 'block',
       imageRendering: 'pixelated'
     }} />
   );
